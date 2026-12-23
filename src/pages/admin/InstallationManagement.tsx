@@ -4,9 +4,9 @@ import AdminLayout from '../../components/AdminLayout';
 import type { Exploracao } from '../../types';
 
 interface InstallationWithLastEvaluation extends Exploracao {
-  lastEvaluationDate?: string;
-  lastEvaluationScore?: number;
-  evaluationCount: number;
+  last_evaluation_date: string | null;
+  last_evaluation_score: number | null;
+  evaluation_count: number | null;
   active: boolean;
 }
 
@@ -70,7 +70,7 @@ const InstallationManagement: React.FC = () => {
     }
   };
 
-  const formatDate = (dateString?: string) => {
+  const formatDate = (dateString: string | null) => {
     if (!dateString) return 'Nunca avaliada';
     return new Date(dateString).toLocaleDateString('pt-PT', {
       year: 'numeric',
@@ -79,8 +79,8 @@ const InstallationManagement: React.FC = () => {
     });
   };
 
-  const getRiskLevel = (score?: number) => {
-    if (score === undefined) return { level: 'N/A', color: 'text-gray-500' };
+  const getRiskLevel = (score: number | null) => {
+    if (score === null) return { level: 'N/A', color: 'text-gray-500' };
     if (score <= 0.3) return { level: 'Baixo', color: 'text-green-600' };
     if (score <= 0.6) return { level: 'Médio', color: 'text-yellow-600' };
     return { level: 'Alto', color: 'text-red-600' };
@@ -184,7 +184,7 @@ const InstallationManagement: React.FC = () => {
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {filteredInstallations.map((installation) => {
-                    const risk = getRiskLevel(installation.lastEvaluationScore);
+                    const risk = getRiskLevel(installation.last_evaluation_score);
                     return (
                       <tr key={installation.id} className={installation.active ? '' : 'bg-gray-50 opacity-75'}>
                         <td className="px-6 py-4 whitespace-nowrap">
@@ -202,17 +202,17 @@ const InstallationManagement: React.FC = () => {
                           {(installation as any).user_email || 'N/A'}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {formatDate(installation.lastEvaluationDate)}
+                          {formatDate(installation.last_evaluation_date)}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
                             <span className={`text-sm font-medium ${risk.color}`}>
-                              {installation.lastEvaluationScore 
-                                ? `${(installation.lastEvaluationScore * 100).toFixed(1)}%`
+                              {installation.last_evaluation_score !== null
+                                ? `${(installation.last_evaluation_score * 100).toFixed(1)}%`
                                 : 'N/A'
                               }
                             </span>
-                            {installation.lastEvaluationScore !== undefined && (
+                            {installation.last_evaluation_score !== null && (
                               <span className={`ml-2 text-xs ${risk.color}`}>
                                 ({risk.level})
                               </span>
@@ -220,7 +220,7 @@ const InstallationManagement: React.FC = () => {
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                          {installation.evaluationCount}
+                          {installation.evaluation_count ?? 0}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
@@ -270,7 +270,7 @@ const InstallationManagement: React.FC = () => {
             </div>
             <div className="text-center">
               <div className="text-2xl font-bold text-blue-600">
-                {installations.reduce((sum, i) => sum + i.evaluationCount, 0)}
+                {installations.reduce((sum, i) => sum + (i.evaluation_count ?? 0), 0)}
               </div>
               <div className="text-sm text-gray-600">Total de Avaliações</div>
             </div>
