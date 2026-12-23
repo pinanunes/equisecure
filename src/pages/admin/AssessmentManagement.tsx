@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { requestPlan } from '../../lib/requestPlan';
 import { supabase } from '../../supabaseClient';
 import AdminLayout from '../../components/AdminLayout';
 import type { Evaluation, Exploracao } from '../../types';
@@ -340,12 +341,7 @@ const handleOpenModal = async (assessment: AssessmentWithDetails) => {
         }))
         // --- FIM DA LÓGICA ATUALIZADA ---
     };
-        const webhookUrl = 'https://manuelnunes.duckdns.org/webhook/eb8add01-d6e3-4e47-a6f2-14bc52d828ac';
-        const response = await fetch(webhookUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), });
-
-        if (!response.ok) {
-            throw new Error(`Webhook failed with status ${response.status}`);
-        }
+        await requestPlan(payload);
     } catch (error) {
         console.error('Error creating plan:', error);
         alert('Ocorreu um erro ao iniciar a geração do plano. Por favor, tente novamente.');

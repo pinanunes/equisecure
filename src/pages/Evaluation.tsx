@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { requestPlan } from '../lib/requestPlan';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../contexts/AuthContext';
 import type { Questionnaire, Section, Question, QuestionOption } from '../types';
@@ -425,12 +426,10 @@ const Evaluation: React.FC = () => {
     await supabase.from('evaluations').update({ plan_status: 'generating' }).eq('id', evaluation.id);
     
     // Chamamos o webhook (sem bloquear a navegação do utilizador)
-    const webhookUrl = 'https://manuelnunes.duckdns.org/webhook/eb8add01-d6e3-4e47-a6f2-14bc52d828ac';
-    fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    }).catch(error => console.error("Erro ao chamar o webhook de geração de plano:", error));
+    requestPlan(payload).catch(async error => {
+      console.error("Erro ao pedir a geração do plano:", error);
+      await supabase.from('evaluations').update({ plan_status: 'not_generated' }).eq('id', evaluation.id);
+    });
 
       // Navigate to results page (we'll create this next)
       navigate(`/evaluation-report/${evaluation.id}`);
