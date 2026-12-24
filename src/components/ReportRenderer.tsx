@@ -25,6 +25,7 @@ const ReportRenderer: React.FC<ReportRendererProps> = ({ markdownContent }) => {
       }
       if (!citationMap.has(citationText)) {
         uniqueReferences.push({ citation: citationText, doi: finalDoiUrl });
+        citationMap.set(citationText, uniqueReferences.length);
       }
       const citationNumber = uniqueReferences.findIndex(ref => ref.citation === citationText) + 1;
       

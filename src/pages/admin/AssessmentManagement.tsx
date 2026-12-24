@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { requestPlan } from '../../lib/requestPlan';
 import { supabase } from '../../supabaseClient';
@@ -29,6 +29,7 @@ const AssessmentManagement: React.FC = () => {
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: 'created_at', direction: 'descending' });
   const [totalCount, setTotalCount] = useState(0);
   const ASSESSMENTS_PER_PAGE = 10;
+  const pollStart = useRef(new Map<string, number>()); // quando começámos a esperar por cada plano
 
   // ESTADOS SEPARADOS PARA A PESQUISA E O SEU "DEBOUNCE"
   const [searchTerm, setSearchTerm] = useState('');
@@ -53,87 +54,35 @@ const AssessmentManagement: React.FC = () => {
     fetchAssessments(currentPage, debouncedSearchTerm, statusFilter, sortConfig);
   }, [currentPage, debouncedSearchTerm, statusFilter, sortConfig]); // Reage a tudo o que deve acionar uma nova busca.
 
-  // useEffect #3: O seu polling (permanece igual)
+  // useEffect #3: enquanto houver planos a ser gerados nesta página, verifica TODOS a cada 5 segundos.
+  const generatingIds = assessments.filter(a => a.plan_status === 'generating').map(a => a.id).sort().join(',');
   useEffect(() => {
-    const assessmentToPoll = assessments.find(a => a.plan_status === 'generating');
-    if (!assessmentToPoll) return;
+    const ids = generatingIds ? generatingIds.split(',') : [];
+    // Esquece os que já terminaram, para que uma nova tentativa volte a ter 5 minutos.
+    for (const id of pollStart.current.keys()) if (!ids.includes(id)) pollStart.current.delete(id);
+    if (!ids.length) return;
+    for (const id of ids) if (!pollStart.current.has(id)) pollStart.current.set(id, Date.now());
+
     const intervalId = setInterval(async () => {
-      try {
-        const { data, error } = await supabase.from('evaluations').select('plan_status, plan_markdown, plan_actionable_measures').eq('id', assessmentToPoll.id).single();
-        if (error) throw error;
-        if (data && data.plan_status !== 'generating') {
-          clearInterval(intervalId);
-          setAssessments(currentAssessments => currentAssessments.map(a => a.id === assessmentToPoll.id ? { ...a, ...data } : a));
-        }
-      } catch (error) {
-        console.error('Erro durante o polling:', error);
-        clearInterval(intervalId);
-      }
+      const { data, error } = await supabase
+        .from('evaluations')
+        .select('id, plan_status, plan_markdown, plan_actionable_measures')
+        .in('id', ids);
+      if (error) console.error('Erro ao verificar os planos:', error);
+
+      const finished = new Map((data ?? []).filter(d => d.plan_status !== 'generating').map(d => [d.id, d]));
+      // Ao fim de 5 minutos sem resultado, volta a mostrar "Criar Plano" para se poder tentar de novo.
+      const expired = ids.filter(id => !finished.has(id) && Date.now() - (pollStart.current.get(id) ?? Date.now()) > 300000);
+      if (!finished.size && !expired.length) return;
+
+      setAssessments(current => current.map(a => {
+        const done = finished.get(a.id);
+        if (done) return { ...a, ...done };
+        return expired.includes(a.id) ? { ...a, plan_status: 'not_generated' } : a;
+      }));
     }, 5000);
     return () => clearInterval(intervalId);
-  }, [assessments]);
-
-  // useEffect para o polling em tempo real (sem alterações)
-
-
-  useEffect(() => {
-    const assessmentToPoll = assessments.find(a => a.plan_status === 'generating');
-    if (!assessmentToPoll) return;
-
-    let intervalId: NodeJS.Timeout | undefined = undefined;
-
-    const safetyTimeout = setTimeout(() => {
-      console.error(`Polling para ${assessmentToPoll.id} atingiu o timeout. A reverter o estado.`);
-      if (intervalId) clearInterval(intervalId);
-      setAssessments(prev => prev.map(a => 
-        a.id === assessmentToPoll.id ? { ...a, plan_status: 'not_generated' } : a
-      ));
-    }, 300000); // 5 minutos
-
-    intervalId = setInterval(async () => {
-      try {
-        const { data, error } = await supabase
-          .from('evaluations')
-          .select('plan_status, plan_markdown, plan_actionable_measures')
-          .eq('id', assessmentToPoll.id)
-          .single();
-
-        if (error) {
-            console.error('Erro na query do polling:', error);
-            if (intervalId) clearInterval(intervalId);
-            clearTimeout(safetyTimeout);
-            return;
-        }
-
-        if (data && data.plan_status !== 'generating') {
-          console.log(`Polling bem-sucedido para ${assessmentToPoll.id}! Novo estado: ${data.plan_status}`);
-          
-          if (intervalId) clearInterval(intervalId);
-          clearTimeout(safetyTimeout);
-          
-          // --- A CORREÇÃO ESTÁ AQUI ---
-          setAssessments(currentAssessments =>
-            currentAssessments.map(a =>
-              a.id === assessmentToPoll.id
-                ? { ...a, ...data }
-                : a // <-- O sinal de menos foi substituído por dois pontos (:)
-            )
-          );
-        } else {
-            console.log(`Ainda a gerar para ${assessmentToPoll.id}...`);
-        }
-      } catch (error) {
-        console.error('Erro geral durante o polling:', error);
-        if (intervalId) clearInterval(intervalId);
-        clearTimeout(safetyTimeout);
-      }
-    }, 5000);
-
-    return () => {
-      if (intervalId) clearInterval(intervalId);
-      clearTimeout(safetyTimeout);
-    };
-  }, [assessments]);
+  }, [generatingIds]);
 
   // FUNÇÃO fetchAssessments AGORA TOTALMENTE DINÂMICA
 const fetchAssessments = async (page = 0, search = '', status = 'all', sort = sortConfig) => {
