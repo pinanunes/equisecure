@@ -8,7 +8,7 @@ interface PlanEditorModalProps {
   onPublish: (markdown: string) => void;
   initialMarkdown: string;
   status?: 'not_generated' | 'generating' | 'draft' | 'published';
-  onRegenerate: (model: string) => void;
+  onRegenerate: () => void;
   isGenerating?: boolean;
 }
 
@@ -23,7 +23,6 @@ const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
   isGenerating
 }) => {
   const [markdownContent, setMarkdownContent] = useState(initialMarkdown);
-  const [selectedModel, setSelectedModel] = useState('pro');
   useEffect(() => {
     setMarkdownContent(initialMarkdown);
   }, [initialMarkdown]);
@@ -61,18 +60,8 @@ const PlanEditorModal: React.FC<PlanEditorModalProps> = ({
           <div>
             {isDraft && (
               <div className="flex items-center space-x-2">
-                {/* O nosso novo seletor de modelo */}
-                <select
-                  value={selectedModel}
-                  onChange={(e) => setSelectedModel(e.target.value)}
-                  disabled={isGenerating}
-                  className="px-2 py-2 border border-gray-300 rounded-md text-sm focus:ring-forest-green focus:border-forest-green"
-                >
-                  <option value="pro">Gemini Pro (Qualidade)</option>
-                  <option value="flash">Gemini Flash (Rápido)</option>
-                </select>
                 <button
-                  onClick={() => onRegenerate(selectedModel)} // Passamos o modelo selecionado
+                  onClick={onRegenerate}
                   disabled={isGenerating}
                   className="px-4 py-2 rounded-md bg-warm-brown text-white hover:bg-warm-brown-dark text-sm disabled:opacity-50"
                 >

@@ -383,16 +383,29 @@ const Evaluation: React.FC = () => {
 
     if (qError) throw qError;
 
+      // Dados da exploração lidos da base de dados: o formulário fica vazio quando a exploração já existia.
+      const { data: installation, error: installationError } = await supabase
+        .from('installations')
+        .select('name, type, region')
+        .eq('id', exploracaoId)
+        .single();
+      if (installationError) throw installationError;
+
       const payload = {
         avaliacao_id: evaluation.id, // Usamos o ID da avaliação que acabámos de criar
-        model: "pro", // Usamos o modelo 'flash' por defeito, por ser mais rápido
         exploracao: {
           id: exploracaoId,
-          nome: exploracaoForm.name, // Precisamos de ter a certeza que estes dados estão disponíveis
-          tipo: exploracaoForm.type,
-          regiao: exploracaoForm.region,
+          nome: installation.name,
+          tipo: installation.type,
+          regiao: installation.region,
       },
-      avaliacao_scores: { /* ... construir este objeto ... */ },
+      avaliacao_scores: {
+        total_score_percentagem: finalTotalScore * 100,
+        seccoes: finalSectionScores.map(s => ({
+          nome: fullQuestionnaire.sections.find((section: any) => section.id === s.section_id)?.name,
+          score_percentagem: s.score * 100,
+        })),
+      },
       respostas_detalhadas: fullQuestionnaire.sections.map((section: any) => ({
         seccao: section.name,
         perguntas: section.questions.map((question: any) => {

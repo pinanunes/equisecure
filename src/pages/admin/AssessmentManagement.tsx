@@ -234,7 +234,7 @@ const handleOpenModal = async (assessment: AssessmentWithDetails) => {
       console.error(error);
     }
   };
-  const handleCreatePlan = async (assessment: AssessmentWithDetails, model = 'pro') => {
+  const handleCreatePlan = async (assessment: AssessmentWithDetails) => {
     if (!assessment) return;
 
     try {
@@ -252,7 +252,6 @@ const handleOpenModal = async (assessment: AssessmentWithDetails) => {
         const { data: rawData, error: fetchError } = await supabase.from('evaluations').select(`*, installation:installations(*), evaluation_answers(question_id, selected_options, text_answer), questionnaire:questionnaires(*, sections(*, questions(*, options:question_options(*))))`).eq('id', assessment.id).single();
         if (fetchError) throw fetchError;
         const payload = { avaliacao_id: assessment.id, 
-                          model: model, 
                           exploracao: { id: rawData.installation.id, nome: rawData.installation.name, 
                           tipo: rawData.installation.type, regiao: rawData.installation.region, }, 
                           avaliacao_scores: { total_score_percentagem: (rawData.total_score * 100), 
@@ -299,7 +298,7 @@ const handleOpenModal = async (assessment: AssessmentWithDetails) => {
         await supabase.from('evaluations').update({ plan_status: 'not_generated' }).eq('id', assessment.id);
     }
 };
-  const handleRegeneratePlan = async (model: string) => {
+  const handleRegeneratePlan = async () => {
       if (!selectedAssessment) {
         alert("Nenhuma avaliação selecionada para regenerar.");
         return;
@@ -316,7 +315,7 @@ const handleOpenModal = async (assessment: AssessmentWithDetails) => {
       // A função handleCreatePlan já trata de tudo o resto (chamar o webhook,
       // mudar o estado na base de dados, etc.).
       // O nosso poller useEffect irá automaticamente detetar a mudança de 'generating' para 'draft'.
-       await handleCreatePlan(selectedAssessment, model); 
+       await handleCreatePlan(selectedAssessment); 
       
       // 4. Limpamos o estado de loading depois de a operação ser iniciada.
       // O poller assume a responsabilidade a partir daqui.

@@ -59,7 +59,6 @@ export default async (req: Request) => {
       headers: { 'Content-Type': 'application/json', 'X-Equisecure-Secret': secret },
       body: JSON.stringify({
         avaliacao_id: payload.avaliacao_id,
-        model: payload.model === 'pro' ? 'pro' : 'flash',
         exploracao: payload.exploracao,
         avaliacao_scores: payload.avaliacao_scores,
         respostas_detalhadas: payload.respostas_detalhadas,
